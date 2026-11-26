@@ -30,6 +30,27 @@ function createSyntheticWorkOrderData() {
     };
 }
 
+function createSyntheticWorkRequestData() {
+    const suffix = randomUUID().replace(/-/g, '').slice(0, 12);
+    return {
+        subject: `pw-cmms-work-request-${suffix}`,
+        description: 'Synthetic Playwright Work Request used for QA automation',
+        priority: 'Medium',
+        category: 'Abnormality'
+    };
+}
+
+function createSyntheticBillOfMaterialsData() {
+    const suffix = randomUUID().replace(/-/g, '').slice(0, 12);
+    return {
+        name: `pw-cmms-bom-${suffix}`,
+        assetName: 'Cnc Machine-2updated',
+        partName: 'Belt Material',
+        quantity: 1,
+        description: 'Synthetic Playwright Bill of Materials record'
+    };
+}
+
 module.exports = Object.freeze({
     baseUrl: 'https://cmms.tamidas.com',
     credentials: Object.freeze({
@@ -40,6 +61,38 @@ module.exports = Object.freeze({
         email: 'invalid-user@example.invalid',
         password: 'NotAValidTestPassword123!'
     }),
+    workRequests: Object.freeze({
+        search: Object.freeze({
+            invalid: `pw-no-match-${randomUUID()}`,
+            partial: 'Playwright',
+            special: '@#$%^&',
+            empty: ''
+        }),
+        negative: Object.freeze({
+            specialSubject: '@#$%^&',
+            longSubject: 'PW'.repeat(150),
+            spaces: '   '
+        }),
+        create: createSyntheticWorkRequestData
+    }),
+    billOfMaterials: Object.freeze({
+        search: Object.freeze({
+            invalid: `pw-no-match-${randomUUID()}`,
+            partial: 'Playwright',
+            special: '@#$%^&',
+            empty: ''
+        }),
+        negative: Object.freeze({
+            spaces: '   ',
+            specialName: '@#$%^&',
+            longName: 'PW'.repeat(150),
+            zeroQuantity: 0,
+            negativeQuantity: -1
+        }),
+        create: createSyntheticBillOfMaterialsData
+    }),
     createSyntheticAssetData,
-    createSyntheticWorkOrderData
+    createSyntheticWorkOrderData,
+    createSyntheticWorkRequestData,
+    createSyntheticBillOfMaterialsData
 });

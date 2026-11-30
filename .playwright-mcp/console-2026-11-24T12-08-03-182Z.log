@@ -1,0 +1,3 @@
+[    2429ms] [ERROR] Mixed Content: The page at 'https://cmms.tamidas.com/' was loaded over HTTPS, but requested an insecure XMLHttpRequest endpoint 'http://cmms.tamidas.com/'. This request has been blocked; the content must be served over HTTPS. @ https://cmms.tamidas.com/:1
+[    2663ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ https://cmms.tamidas.com/login:1
+[    2670ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://cmms.tamidas.com/signup?_rsc=oth2v:1

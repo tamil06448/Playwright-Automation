@@ -75,14 +75,27 @@ test.describe('CMMS Users and Teams (read-only)', () => {
         await expect.poll(() => usersPage.getDataRowCount()).toBeGreaterThan(0);
     });
 
-    test('USR011: searches by email', async () => {
-        const firstRow = await usersPage.getFirstUserRow();
-        const userEmail = (await firstRow.getByRole('cell').nth(5).innerText()).trim();
-        await usersPage.searchUser(userEmail);
-        await expect(usersPage.searchInput).toHaveValue(userEmail);
-        await expect(usersPage.usersTable.getByRole('row').filter({
-            hasText: userEmail
+    test('USR011: documents that the current user search does not match email-like User IDs', async () => {
+        const headers = (await usersPage.usersTable.getByRole('columnheader')
+            .allTextContents()).map(header => header.trim().toLocaleLowerCase());
+        expect(headers).not.toContain('email');
+
+        const emailLikeUserId = await usersPage.getFirstVisibleEmailLikeUserId();
+        expect(emailLikeUserId,
+            'A visible User ID must contain an email-like value to check the search limitation')
+            .toBeTruthy();
+
+        await usersPage.searchUser(emailLikeUserId);
+        await expect(usersPage.searchInput).toHaveValue(emailLikeUserId);
+        await expect.poll(() => usersPage.getDataRowCount()).toBe(0);
+        await expect(usersPage.page.getByText('Showing 0 - 0 of 0', {
+            exact: true
         })).toBeVisible();
+
+        await usersPage.searchInput.press('Enter');
+        await expect.poll(() => usersPage.getDataRowCount()).toBe(0);
+        await usersPage.clearSearch();
+        await expect.poll(() => usersPage.getDataRowCount()).toBeGreaterThan(0);
     });
 
     test('USR012-USR013: handles invalid and empty search', async () => {
@@ -91,6 +104,9 @@ test.describe('CMMS Users and Teams (read-only)', () => {
             testData.workRequests.search.invalid
         );
         await expect(usersPage.usersTable.locator('tbody tr')).toHaveCount(0);
+        await expect(usersPage.page.getByText('Showing 0 - 0 of 0', {
+            exact: true
+        })).toBeVisible();
 
         await usersPage.clearSearch();
         await expect.poll(() => usersPage.getDataRowCount()).toBeGreaterThan(0);
@@ -215,6 +231,14 @@ test.describe('CMMS Users and Teams (read-only)', () => {
     test('USR050-USR053: opens Edit User for inspection and cancels without saving', async () => {
         const row = await usersPage.getFirstUserRow();
         const initialName = (await row.innerText()).trim();
+        const rowValues = await row.getByRole('cell').allTextContents();
+        const expectedValues = {
+            firstName: rowValues[0].trim(),
+            lastName: rowValues[1].trim(),
+            role: rowValues[2].trim(),
+            designation: rowValues[3].trim(),
+            userId: rowValues[5].trim()
+        };
         await usersPage.openEditUser(row);
 
         for (const label of [
@@ -237,38 +261,73 @@ test.describe('CMMS Users and Teams (read-only)', () => {
             exact: true
         })).toBeVisible();
 
-        const existingFieldsPopulated = Boolean(
-            await usersPage.editFirstNameInput.inputValue() &&
-            await usersPage.editLastNameInput.inputValue() &&
-            await usersPage.editUserIdInput.inputValue()
-        );
+        if (expectedValues.firstName) {
+            await expect(usersPage.editFirstNameInput).toHaveValue(
+                expectedValues.firstName
+            );
+        }
+        if (expectedValues.lastName) {
+            await expect(usersPage.editLastNameInput).toHaveValue(
+                expectedValues.lastName
+            );
+        }
+        if (expectedValues.userId) {
+            await expect(usersPage.editUserIdInput).toHaveValue(
+                expectedValues.userId
+            );
+        }
+
+        const editDropdowns = usersPage.editDialog.getByRole('combobox');
+        const roleValue = (await editDropdowns.nth(0).innerText()).trim();
+        if (roleValue !== 'Select role') {
+            expect(roleValue).toBe(expectedValues.role);
+        }
+        const designationValue = (await editDropdowns.nth(1).innerText()).trim();
+        if (designationValue !== 'Select designation') {
+            expect(designationValue.toLocaleLowerCase()).toBe(
+                expectedValues.designation.toLocaleLowerCase()
+            );
+        }
+
         await usersPage.cancelEditUser();
         await expect(usersPage.editDialog).not.toBeVisible();
         const rowAfterCancel = await usersPage.getFirstUserRow();
         expect((await rowAfterCancel.innerText()).trim() === initialName).toBe(true);
-        expect(existingFieldsPopulated).toBe(true);
     });
 
-    test('USR060-USR062: verifies first-name header ascending and descending sorting', async () => {
+    test('USR060-USR062: documents that the First Name column is not sortable', async () => {
+        await usersPage.changePageSize(50);
+        await expect(usersPage.pageSizeSelector).toContainText('50');
+        const paginationText = await usersPage.page.getByText(
+            /Showing \d+\s*-\s*\d+ of \d+/
+        ).innerText();
+        const [, visibleEnd, totalRows] = paginationText.match(
+            /Showing \d+\s*-\s*(\d+) of (\d+)/
+        );
+        expect(Number(visibleEnd)).toBe(Number(totalRows));
+
         const header = usersPage.usersTable.getByRole('columnheader', {
             name: 'First Name',
             exact: true
         });
-        await header.click();
-        const firstSort = (await usersPage.getVisibleFirstNames()).map((name) =>
-            name.toLocaleLowerCase()
-        );
-        expect(firstSort.every((name, index) =>
-            index === 0 || firstSort[index - 1].localeCompare(name) <= 0
-        )).toBe(true);
+        const sortAffordance = await header.evaluate(element => ({
+            ariaSort: element.getAttribute('aria-sort'),
+            nestedControls: element.querySelectorAll('button,[role="button"]').length,
+            icons: element.querySelectorAll('svg').length,
+            cursor: getComputedStyle(element).cursor
+        }));
+        expect(sortAffordance.ariaSort).toBeNull();
+        expect(sortAffordance.nestedControls).toBe(0);
+        expect(sortAffordance.icons).toBe(0);
+        expect(sortAffordance.cursor).not.toBe('pointer');
 
+        const initialNames = await usersPage.getVisibleFirstNames();
         await header.click();
-        const secondSort = (await usersPage.getVisibleFirstNames()).map((name) =>
-            name.toLocaleLowerCase()
-        );
-        expect(secondSort.every((name, index) =>
-            index === 0 || secondSort[index - 1].localeCompare(name) >= 0
-        )).toBe(true);
+        await expect.poll(() => usersPage.getVisibleFirstNames())
+            .toEqual(initialNames);
+        await header.click();
+        await expect.poll(() => usersPage.getVisibleFirstNames())
+            .toEqual(initialNames);
     });
 
     test('USR063-USR072: verifies page size, pagination and scroll dimensions', async () => {

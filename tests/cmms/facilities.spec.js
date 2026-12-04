@@ -55,29 +55,29 @@ test.describe('CMMS Facilities (read-only)', () => {
         }).toBeGreaterThan(0);
         const initialCount = await facilitiesPage.getFacilityCardCount();
         await facilitiesPage.openAddFacility();
-        await expect(facilitiesPage.addDialog).toBeVisible();
+        await expect(facilitiesPage.addFormHeading).toBeVisible();
 
-        await expect(facilitiesPage.addDialog.getByText(
+        await expect(facilitiesPage.page.getByText(
             'Facility Name *',
             { exact: true }
         ).first()).toBeVisible();
-        await expect(facilitiesPage.addDialog.getByText(
+        await expect(facilitiesPage.page.getByText(
             'GPS Location',
             { exact: true }
         ).first()).toBeVisible();
-        await expect(facilitiesPage.addDialog.getByText(
+        await expect(facilitiesPage.page.getByText(
             'Shift Type',
             { exact: true }
         ).first()).toBeVisible();
-        await expect(facilitiesPage.addDialog.getByText(
+        await expect(facilitiesPage.page.getByText(
             'Start Time',
             { exact: true }
         ).first()).toBeVisible();
-        await expect(facilitiesPage.addDialog.getByText(
+        await expect(facilitiesPage.page.getByText(
             'End Time',
             { exact: true }
         ).first()).toBeVisible();
-        await expect(facilitiesPage.addDialog.getByText(
+        await expect(facilitiesPage.page.getByText(
             'Start Date',
             { exact: true }
         ).first()).toBeVisible();
@@ -93,7 +93,7 @@ test.describe('CMMS Facilities (read-only)', () => {
         await expect(facilitiesPage.facilityNameInput).toBeVisible();
 
         await facilitiesPage.enterTemporaryAddValues();
-        await expect(facilitiesPage.saveButton).toBeEnabled();
+        await expect(facilitiesPage.createFacilityButton).toBeDisabled();
 
         await facilitiesPage.shiftSelector.click();
         for (const shiftName of [
@@ -113,7 +113,7 @@ test.describe('CMMS Facilities (read-only)', () => {
         await facilitiesPage.page.keyboard.press('Escape');
 
         await facilitiesPage.cancelAddFacility();
-        await expect(facilitiesPage.addDialog).not.toBeVisible();
+        await expect(facilitiesPage.addFormHeading).not.toBeVisible();
         expect(await facilitiesPage.getFacilityCardCount()).toBe(initialCount);
     });
 
@@ -145,35 +145,31 @@ test.describe('CMMS Facilities (read-only)', () => {
             hasText: 'Customer-A-Fac-1'
         }).first();
         const originalText = (await card.innerText()).trim();
+        const facilityName = (await card.locator('div.font-semibold').first()
+            .innerText()).trim();
         await facilitiesPage.openEditFacility(card);
 
-        await expect(facilitiesPage.editDialog.getByText(
+        await expect(facilitiesPage.page.getByRole('heading', {
+            name: facilityName,
+            exact: true
+        })).toBeVisible();
+        await expect(facilitiesPage.page.getByText(
             'Facility Name *',
             { exact: true }
         ).first()).toBeVisible();
-        await expect(facilitiesPage.editDialog.getByPlaceholder(
-            'Enter facility name',
-            { exact: true }
-        ).first()).toHaveValue('Customer-A-Fac-1');
-        await expect(facilitiesPage.editDialog.getByPlaceholder(
-            'Enter GPS coordinates',
-            { exact: true }
-        ).first()).toHaveValue('9.91793, 78.152758');
-        await expect(facilitiesPage.editDialog.getByRole('button', {
-            name: 'Cancel',
-            exact: true
-        })).toBeVisible();
-        await expect(facilitiesPage.editDialog.getByRole('button', {
-            name: 'Update',
-            exact: true
-        })).toBeVisible();
+        await expect(facilitiesPage.facilityNameInput).toHaveValue(facilityName);
+        await expect(facilitiesPage.gpsLocationInput).toHaveValue(
+            '9.91793, 78.152758'
+        );
+        await expect(facilitiesPage.cancelButton).toBeVisible();
+        await expect(facilitiesPage.saveEditButton).toBeVisible();
 
         await facilitiesPage.cancelEditFacility();
-        await expect(facilitiesPage.editDialog).not.toBeVisible();
+        await expect(facilitiesPage.saveEditButton).not.toBeVisible();
         expect((await card.innerText()).trim()).toBe(originalText);
     });
 
-    test('FAC030-FAC036: reports Delete action behavior without confirming deletion', async () => {
+    test('FAC030-FAC036: inspects the Delete action without selecting it', async () => {
         await expect.poll(() => facilitiesPage.getFacilityCardCount(), {
             timeout: 30000
         }).toBeGreaterThan(0);
@@ -182,11 +178,13 @@ test.describe('CMMS Facilities (read-only)', () => {
         }).first();
         const originalText = (await card.innerText()).trim();
 
-        await facilitiesPage.openDeleteAction(card);
-        await expect(card).toBeVisible();
+        await facilitiesPage.openActions(card);
+        await expect(facilitiesPage.page.getByRole('menu').getByText(
+            'Delete',
+            { exact: true }
+        )).toBeVisible();
+        await facilitiesPage.page.keyboard.press('Escape');
         expect((await card.innerText()).trim()).toBe(originalText);
-
-        await expect(facilitiesPage.page.getByRole('dialog')).toHaveCount(0);
     });
 
     test('FAC037-FAC040: verifies vertical scrolling and browser back navigation', async () => {

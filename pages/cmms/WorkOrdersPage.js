@@ -15,6 +15,10 @@ class WorkOrdersPage {
             name: 'Create New Work Order',
             exact: true
         });
+        this.templateSelectionHeading = page.getByRole('heading', {
+            name: 'Select a Template',
+            exact: true
+        });
         this.subjectInput = page.getByPlaceholder('Enter subject');
         this.nextStepButton = page.getByRole('button', {
             name: 'Next',
@@ -71,20 +75,126 @@ class WorkOrdersPage {
     async openNewWorkOrderForm() {
         await this.createWorkOrderButton.click();
         await this.createWorkOrderHeading.waitFor({ state: 'visible' });
+        await this.page.waitForFunction(() => {
+            const subject = document.querySelector('input[placeholder="Enter subject"]');
+            const chooserHeading = Array.from(document.querySelectorAll('h4'))
+                .find(heading => heading.textContent.trim() === 'Select a Template');
+            const templatePanel = chooserHeading &&
+                chooserHeading.parentElement &&
+                chooserHeading.parentElement.parentElement;
+            const hasVisibleTemplate = templatePanel &&
+                Array.from(templatePanel.querySelectorAll(
+                    'div.rounded-lg.border.cursor-pointer'
+                )).some(card => card.getClientRects().length > 0);
+            return (subject && subject.getClientRects().length > 0) ||
+                Boolean(chooserHeading && hasVisibleTemplate);
+        });
+    }
+
+    async getAvailableTemplates() {
+        if (!(await this.templateSelectionHeading.isVisible()) &&
+            await this.backToTemplateButton.isVisible()) {
+            await this.backToTemplateButton.click();
+        }
+        await this.templateSelectionHeading.waitFor({ state: 'visible' });
+        const templatePanel = this.templateSelectionHeading
+            .locator('..')
+            .locator('..');
+        const cards = await templatePanel
+            .locator('div.rounded-lg.border.cursor-pointer')
+            .evaluateAll(elements => elements.map(element => {
+                const lines = element.innerText
+                    .split('\n')
+                    .map(line => line.trim())
+                    .filter(Boolean);
+                const fieldLine = lines.find(line => /^\d+\s+fields?$/i.test(line));
+                return {
+                    name: lines[0] || '',
+                    fieldCount: fieldLine ? Number(fieldLine.match(/^\d+/)[0]) : null
+                };
+            }));
+        return cards;
+    }
+
+    async clickControlBeforeTransition(control, description) {
+        await control.waitFor({ state: 'visible' });
+        const bounds = await control.boundingBox();
+        if (!bounds) {
+            if (await this.subjectInput.isVisible()) {
+                return;
+            }
+            throw new Error(`${description} is not visible`);
+        }
+        await this.page.mouse.click(
+            bounds.x + bounds.width / 2,
+            bounds.y + bounds.height / 2
+        );
     }
 
     async selectTemplate(templateName) {
-        const templateCard = this.page.locator('div.rounded-lg.border.cursor-pointer')
-            .filter({ hasText: templateName });
-        await templateCard.waitFor({ state: 'visible' });
-        const templateClasses = await templateCard.getAttribute('class');
-        if (!templateClasses.includes('border-blue-500')) {
-            await templateCard.click();
-            await this.subjectInput.waitFor({ state: 'visible' });
-        } else if (!(await this.subjectInput.isVisible())) {
-            await this.nextStepButton.click();
-            await this.subjectInput.waitFor({ state: 'visible' });
+        if (await this.subjectInput.isVisible()) {
+            if (/^quick\b/i.test(templateName)) {
+                return;
+            }
+            await this.backToTemplateButton.click();
+            await this.templateSelectionHeading.waitFor({ state: 'visible' });
         }
+
+        const templates = await this.getAvailableTemplates();
+        const selectedTemplate = templates.find(template =>
+            template.name === templateName
+        );
+        if (!selectedTemplate) {
+            throw new Error(
+                `Template "${templateName}" is unavailable. ` +
+                `Visible templates: ${templates.map(template => template.name).join(', ') || 'none'}`
+            );
+        }
+        if (!Number.isInteger(selectedTemplate.fieldCount)) {
+            throw new Error(`Template "${templateName}" has no readable field count`);
+        }
+
+        const templatePanel = this.templateSelectionHeading
+            .locator('..')
+            .locator('..');
+        const templateCard = templatePanel
+            .locator('div.rounded-lg.border.cursor-pointer')
+            .filter({ hasText: templateName });
+        await this.clickControlBeforeTransition(
+            templateCard,
+            `Template card "${templateName}"`
+        );
+        await this.page.waitForFunction(expectedCount => {
+            const isVisible = element => element && element.getClientRects().length > 0;
+            const subject = document.querySelector('input[placeholder="Enter subject"]');
+            const next = Array.from(document.querySelectorAll('button'))
+                .find(button => button.textContent.trim() === 'Next');
+            const selectedCount = Array.from(document.querySelectorAll('*'))
+                .some(element => element.children.length === 0 &&
+                    element.textContent.trim() === `${expectedCount} fields selected` &&
+                    isVisible(element));
+            return isVisible(subject) || (isVisible(next) && selectedCount);
+        }, selectedTemplate.fieldCount);
+        if (!(await this.subjectInput.isVisible())) {
+            const bounds = await this.page.locator('button').evaluateAll(buttons => {
+                const next = buttons.find(button =>
+                    button.textContent.trim() === 'Next' &&
+                    button.getClientRects().length > 0
+                );
+                if (!next) {
+                    return null;
+                }
+                const { x, y, width, height } = next.getBoundingClientRect();
+                return { x, y, width, height };
+            });
+            if (bounds) {
+                await this.page.mouse.click(
+                    bounds.x + bounds.width / 2,
+                    bounds.y + bounds.height / 2
+                );
+            }
+        }
+        await this.subjectInput.waitFor({ state: 'visible' });
     }
 
 }

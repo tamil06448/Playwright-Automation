@@ -131,6 +131,27 @@ class UsersPage {
         return this.usersTable.getByRole('row').nth(1);
     }
 
+    async getFirstVisibleEmailLikeUserId() {
+        const headers = await this.usersTable.getByRole('columnheader')
+            .allTextContents();
+        const userIdColumn = headers.findIndex(header =>
+            header.trim().toLocaleLowerCase() === 'user id'
+        );
+        if (userIdColumn < 0) {
+            return null;
+        }
+
+        const rows = await this.usersTable.locator('tbody tr').all();
+        for (const row of rows) {
+            const value = (await row.getByRole('cell').nth(userIdColumn).innerText())
+                .trim();
+            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
     async openUserActions(row) {
         await row.getByRole('button').last().click();
     }

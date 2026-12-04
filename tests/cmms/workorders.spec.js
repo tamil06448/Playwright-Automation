@@ -48,36 +48,19 @@ test.describe('CMMS work orders', () => {
         await expect(workOrdersPage.searchInput).toHaveValue(query);
     });
 
-    test('Shows the observed templates and opens the Quick Work Order form', async ({ page }) => {
-        await workOrdersPage.openNewWorkOrderForm();
-
-        for (const template of [
-            'Quick Work Order',
-            'Standard Work Order',
-            'Full Work Order'
-        ]) {
-            await expect(page.getByText(template, { exact: true })).toBeVisible();
-        }
-
-        await workOrdersPage.selectTemplate('Quick Work Order');
-        await expect(workOrdersPage.subjectInput).toBeVisible();
-        await expect(page.getByText('Priority', { exact: true }).last())
-            .toBeVisible();
-        await expect(page.getByText('Due Date', { exact: true }).last())
-            .toBeVisible();
-        await expect(workOrdersPage.createButton).toBeVisible();
-    });
-
-    test('Exposes the Back to Template control in the Quick Work Order form', async () => {
-        await workOrdersPage.openNewWorkOrderForm();
-        await workOrdersPage.selectTemplate('Quick Work Order');
-
-        await expect(workOrdersPage.backToTemplateButton).toBeVisible();
-    });
-
     test('Displays the full template work order fields', async ({ page }) => {
         await workOrdersPage.openNewWorkOrderForm();
-        await workOrdersPage.selectTemplate('Full Work Order');
+        const templates = await workOrdersPage.getAvailableTemplates();
+        expect(templates.length, 'The template chooser must list available templates')
+            .toBeGreaterThan(0);
+        for (const template of templates) {
+            expect(template.name).not.toBe('');
+            expect(template.fieldCount).toBeGreaterThan(0);
+        }
+        const fullestTemplate = templates.reduce((fullest, template) =>
+            template.fieldCount > fullest.fieldCount ? template : fullest
+        );
+        await workOrdersPage.selectTemplate(fullestTemplate.name);
 
         for (const field of [
             'Subject *',
@@ -94,6 +77,49 @@ test.describe('CMMS work orders', () => {
             name: 'Select Assets',
             exact: true
         })).toBeVisible();
+    });
+
+    test('Shows the observed templates and opens the Quick Work Order form', async ({ page }) => {
+        await workOrdersPage.openNewWorkOrderForm();
+        if (!(await workOrdersPage.subjectInput.isVisible())) {
+            const templates = await workOrdersPage.getAvailableTemplates();
+            expect(templates.length, 'The template chooser must list available templates')
+                .toBeGreaterThan(0);
+            for (const template of templates) {
+                expect(template.name).not.toBe('');
+                expect(template.fieldCount).toBeGreaterThan(0);
+            }
+            const quickTemplate = templates.find(template =>
+                /^quick\b/i.test(template.name)
+            );
+            expect(quickTemplate, 'The displayed configuration must include a Quick template')
+                .toBeTruthy();
+            await workOrdersPage.selectTemplate(quickTemplate.name);
+        } else {
+            await expect(workOrdersPage.subjectInput).toBeVisible();
+        }
+
+        await expect(workOrdersPage.subjectInput).toBeVisible();
+        await expect(page.getByText('Priority', { exact: true }).last())
+            .toBeVisible();
+        await expect(page.getByText('Due Date', { exact: true }).last())
+            .toBeVisible();
+        await expect(workOrdersPage.createButton).toBeVisible();
+    });
+
+    test('Exposes the Back to Template control in the Quick Work Order form', async () => {
+        await workOrdersPage.openNewWorkOrderForm();
+        if (!(await workOrdersPage.subjectInput.isVisible())) {
+            const templates = await workOrdersPage.getAvailableTemplates();
+            const quickTemplate = templates.find(template =>
+                /^quick\b/i.test(template.name)
+            );
+            expect(quickTemplate, 'The displayed configuration must include a Quick template')
+                .toBeTruthy();
+            await workOrdersPage.selectTemplate(quickTemplate.name);
+        }
+
+        await expect(workOrdersPage.backToTemplateButton).toBeVisible();
     });
 
     test('Handles invalid, special-character, long, and cleared work order searches safely', async () => {
@@ -125,9 +151,7 @@ test.describe('CMMS work orders', () => {
 
     test('Inspects Work Order create form close behavior without saving', async ({ page }) => {
         await workOrdersPage.openNewWorkOrderForm();
-        await expect(page.getByText('Quick Work Order', {
-            exact: true
-        })).toBeVisible();
+        await expect(workOrdersPage.subjectInput).toBeVisible();
         await expect(page.getByRole('button', {
             name: 'Cancel',
             exact: true

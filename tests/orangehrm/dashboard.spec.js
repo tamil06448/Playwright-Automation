@@ -21,7 +21,9 @@ test.describe('OrangeHRM dashboard', () => {
 
     test('TC006 - Displays the dashboard after login', async ({ page }) => {
         await expect(page).toHaveURL(/\/dashboard\/index$/);
-        await expect(page.getByText('Time at Work', { exact: true })).toBeVisible();
+        await expect(dashboardPage.timeAtWorkWidgetTitle).toBeVisible({
+            timeout: 30000
+        });
     });
 
     test('TC007 - Displays the dashboard widgets', async () => {

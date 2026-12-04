@@ -12,29 +12,31 @@ class FacilitiesPage {
         this.facilityCards = page.locator('div.border.rounded-lg').filter({
             hasText: 'Active Shifts:'
         });
-        this.addDialog = page.getByRole('dialog', {
-            name: 'Add Facility',
+        this.addFormHeading = page.getByRole('heading', {
+            name: 'New facility',
             exact: true
         });
-        this.editDialog = page.getByRole('dialog', {
-            name: 'Edit Facility',
-            exact: true
-        });
-        this.facilityNameInput = this.addDialog.getByPlaceholder(
+        this.facilityNameInput = page.getByPlaceholder(
             'Enter facility name',
             { exact: true }
         );
-        this.gpsLocationInput = this.addDialog.getByPlaceholder(
+        this.gpsLocationInput = page.getByPlaceholder(
             'Enter GPS coordinates',
             { exact: true }
         );
-        this.shiftSelector = this.addDialog.getByRole('combobox');
-        this.saveButton = this.addDialog.getByRole('button', {
-            name: 'Save',
+        this.shiftSelector = page.getByRole('combobox').filter({
+            hasText: 'Select Shift'
+        });
+        this.createFacilityButton = page.getByRole('button', {
+            name: 'Create facility',
             exact: true
         });
-        this.cancelAddButton = this.addDialog.getByRole('button', {
+        this.cancelButton = page.getByRole('button', {
             name: 'Cancel',
+            exact: true
+        });
+        this.saveEditButton = page.getByRole('button', {
+            name: 'Save',
             exact: true
         });
     }
@@ -61,7 +63,7 @@ class FacilitiesPage {
 
     async openAddFacility() {
         await this.addFacilityButton.click();
-        await this.addDialog.waitFor({ state: 'visible' });
+        await this.addFormHeading.waitFor({ state: 'visible' });
     }
 
     async enterTemporaryAddValues() {
@@ -75,8 +77,8 @@ class FacilitiesPage {
     }
 
     async cancelAddFacility() {
-        await this.cancelAddButton.click();
-        await this.addDialog.waitFor({ state: 'hidden' });
+        await this.cancelButton.click();
+        await this.addFormHeading.waitFor({ state: 'hidden' });
     }
 
     async openActions(card) {
@@ -90,22 +92,12 @@ class FacilitiesPage {
             name: 'Edit',
             exact: true
         }).click();
-        await this.editDialog.waitFor({ state: 'visible' });
+        await this.saveEditButton.waitFor({ state: 'visible' });
     }
 
     async cancelEditFacility() {
-        await this.editDialog.getByRole('button', {
-            name: 'Cancel',
-            exact: true
-        }).click();
-        await this.editDialog.waitFor({ state: 'hidden' });
-    }
-
-    async openDeleteAction(card) {
-        await this.openActions(card);
-        await this.page.getByRole('menu').getByText('Delete', {
-            exact: true
-        }).click();
+        await this.cancelButton.click();
+        await this.saveEditButton.waitFor({ state: 'hidden' });
     }
 
     async navigateBackToSettings() {

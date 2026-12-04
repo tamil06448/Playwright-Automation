@@ -10,15 +10,20 @@ class DashboardPage {
             name: 'Logout',
             exact: true
         });
+        this.timeAtWorkWidgetTitle = page
+            .locator('.orangehrm-dashboard-widget-name')
+            .getByText('Time at Work', { exact: true });
         this.widgetTitles = [
-            'Time at Work',
-            'My Actions',
-            'Quick Launch',
-            'Buzz Latest Posts',
-            'Employees on Leave Today',
-            'Employee Distribution by Sub Unit',
-            'Employee Distribution by Location'
-        ].map(title => page.getByText(title, { exact: true }));
+            this.timeAtWorkWidgetTitle,
+            ...[
+                'My Actions',
+                'Quick Launch',
+                'Buzz Latest Posts',
+                'Employees on Leave Today',
+                'Employee Distribution by Sub Unit',
+                'Employee Distribution by Location'
+            ].map(title => page.getByText(title, { exact: true }))
+        ];
     }
 
     async navigateToModule(moduleName) {

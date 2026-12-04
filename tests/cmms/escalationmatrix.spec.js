@@ -17,10 +17,11 @@ test.describe('CMMS Escalation Rules (read-only)', () => {
             testData.credentials.email,
             testData.credentials.password
         );
-        await expect(page.getByRole('heading', {
-            name: 'Dashboard',
+        await expect(page).not.toHaveURL(/\/login(?:[/?#]|$)/);
+        await expect(page.getByRole('button', {
+            name: 'Settings',
             exact: true
-        })).toBeVisible({ timeout: 30000 });
+        }).first()).toBeVisible({ timeout: 30000 });
 
         await escalationPage.navigateToEscalationRules();
     });

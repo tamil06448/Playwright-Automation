@@ -13,6 +13,7 @@ class TransferFundsPage {
             name: 'Transfer Funds',
             exact: true
         }).click();
+        await this.amountInput.waitFor({ state: 'visible' });
     }
 
     async fillTransferForm(amount, sourceAccountId, destinationAccountId) {

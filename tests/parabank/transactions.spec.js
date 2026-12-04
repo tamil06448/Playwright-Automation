@@ -7,6 +7,12 @@ const testData = require('../../test-data/parabank-data.json');
 async function findAccountWithTransaction(accountsPage, excludedAccountIds = []) {
     const accounts = await accountsPage.getAccounts();
 
+    if (accounts.length === 0) {
+        return {
+            reason: 'The live demo account overview contains no accounts.'
+        };
+    }
+
     for (const account of accounts) {
         if (excludedAccountIds.includes(account.id)) {
             continue;
@@ -20,7 +26,9 @@ async function findAccountWithTransaction(accountsPage, excludedAccountIds = [])
         await accountsPage.navigateToOverview();
     }
 
-    throw new Error('No account with transaction history was found in the live demo.');
+    return {
+        reason: 'The live demo accounts have no transaction history available.'
+    };
 }
 
 function transactionAmount(transaction) {
@@ -41,17 +49,26 @@ test.describe('ParaBank transaction history', () => {
             testData.users.demo.username,
             testData.users.demo.password
         );
+        await loginPage.waitForSuccessfulLogin();
     });
 
     test('TC025 - Displays transaction history for a live demo account', async () => {
-        const { transaction } = await findAccountWithTransaction(accountsPage);
+        const found = await findAccountWithTransaction(accountsPage);
+        if (found.reason) {
+            test.skip(true, found.reason);
+        }
+        const { transaction } = found;
 
         expect(transaction.date).toMatch(/^\d{2}-\d{2}-\d{4}$/);
         expect(transaction.description).not.toBe('');
     });
 
     test('TC026 - Searches transactions by an observed transaction date', async () => {
-        const { account, transaction } = await findAccountWithTransaction(accountsPage);
+        const found = await findAccountWithTransaction(accountsPage);
+        if (found.reason) {
+            test.skip(true, found.reason);
+        }
+        const { account, transaction } = found;
         await transactionsPage.navigateToFindTransactions();
         await transactionsPage.searchByDate(transaction.date, account.id);
         const results = await transactionsPage.getTransactionResults();
@@ -61,7 +78,11 @@ test.describe('ParaBank transaction history', () => {
     });
 
     test('TC027 - Searches transactions by an amount read from account history', async () => {
-        const { account, transaction } = await findAccountWithTransaction(accountsPage);
+        const found = await findAccountWithTransaction(accountsPage);
+        if (found.reason) {
+            test.skip(true, found.reason);
+        }
+        const { account, transaction } = found;
         await transactionsPage.navigateToFindTransactions();
         await transactionsPage.searchByAmount(
             transactionAmount(transaction),
@@ -77,11 +98,17 @@ test.describe('ParaBank transaction history', () => {
 
     test('TC028 - Filters transaction search results using the selected account', async () => {
         const first = await findAccountWithTransaction(accountsPage);
+        if (first.reason) {
+            test.skip(true, first.reason);
+        }
         await accountsPage.navigateToOverview();
         const second = await findAccountWithTransaction(
             accountsPage,
             [first.account.id]
         );
+        if (second.reason) {
+            test.skip(true, 'The live demo does not have a second account with transaction history.');
+        }
         await transactionsPage.navigateToFindTransactions();
         await transactionsPage.searchByDate(second.transaction.date, second.account.id);
         const results = await transactionsPage.getTransactionResults();

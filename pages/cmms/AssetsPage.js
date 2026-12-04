@@ -93,6 +93,11 @@ class AssetsPage {
         await this.searchInput.fill(query);
     }
 
+    async clearSearch() {
+        await this.openSearch();
+        await this.searchInput.fill('');
+    }
+
     async openColumnChooser() {
         await this.chooseColumnsButton.click();
         await this.page.getByRole('heading', {
@@ -103,6 +108,18 @@ class AssetsPage {
 
     async openFilterControls() {
         await this.filterButton.click();
+    }
+
+    async closeDialog() {
+        const toggleButton = this.page.getByRole('button', {
+            name: 'Add New Asset',
+            exact: true
+        });
+        if (await toggleButton.isVisible()) {
+            await toggleButton.click();
+        } else {
+            await this.page.keyboard.press('Escape');
+        }
     }
 
     async openNewAssetForm() {

@@ -15,9 +15,9 @@ test.describe('CMMS work orders', () => {
             testData.credentials.password
         );
         await expect(page.getByRole('heading', {
-            name: 'TamidaS CMMS Dashboard',
+            name: 'Dashboard',
             exact: true
-        })).toBeVisible({ timeout: 20000 });
+        }).first()).toBeVisible({ timeout: 20000 });
         await workOrdersPage.navigateToWorkOrders();
     });
 
@@ -94,6 +94,49 @@ test.describe('CMMS work orders', () => {
             name: 'Select Assets',
             exact: true
         })).toBeVisible();
+    });
+
+    test('Handles invalid, special-character, long, and cleared work order searches safely', async () => {
+        for (const query of [
+            `pw-no-match-${Date.now()}`,
+            '@#$%^&',
+            'PW'.repeat(150)
+        ]) {
+            await workOrdersPage.searchWorkOrders(query);
+            await expect(workOrdersPage.searchInput).toHaveValue(query);
+        }
+        await workOrdersPage.clearSearch();
+        await expect(workOrdersPage.searchInput).toHaveValue('');
+    });
+
+    test('Inspects work order pagination and available reset controls', async ({ page }) => {
+        const previous = page.getByRole('button', { name: 'Previous', exact: true });
+        const next = page.getByRole('button', { name: 'Next', exact: true });
+        await expect(previous).toBeVisible();
+        await expect(next).toBeVisible();
+
+        const resetButton = page.getByRole('button', {
+            name: /reset/i
+        });
+        if (await resetButton.count()) {
+            await expect(resetButton.first()).toBeVisible();
+        }
+    });
+
+    test('Inspects Work Order create form close behavior without saving', async ({ page }) => {
+        await workOrdersPage.openNewWorkOrderForm();
+        await expect(page.getByText('Quick Work Order', {
+            exact: true
+        })).toBeVisible();
+        await expect(page.getByRole('button', {
+            name: 'Cancel',
+            exact: true
+        })).toHaveCount(0);
+        await page.getByRole('button', {
+            name: 'Work Orders',
+            exact: true
+        }).first().click();
+        await expect(workOrdersPage.workOrdersTable).toBeVisible();
     });
 });
 

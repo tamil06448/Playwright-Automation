@@ -26,6 +26,7 @@ class BillPayPage {
 
     async navigateToBillPay() {
         await this.page.getByRole('link', { name: 'Bill Pay', exact: true }).click();
+        await this.payeeFields.name.waitFor({ state: 'visible' });
     }
 
     async fillBillPaymentForm(payee, amount, sourceAccountId) {

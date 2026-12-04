@@ -5,6 +5,7 @@ class AccountsOverviewPage {
             name: 'Accounts Overview',
             exact: true
         });
+        this.accountOverviewTable = page.locator('#accountTable');
         this.accountLinks = page.locator('a[href*="activity.htm?id="]');
         this.accountDetailsHeading = page.getByRole('heading', {
             name: 'Account Details',
@@ -26,14 +27,20 @@ class AccountsOverviewPage {
     }
 
     async navigateToOverview() {
-        await this.page.getByRole('link', {
+        const overviewLink = this.page.getByRole('link', {
             name: 'Accounts Overview',
             exact: true
-        }).click();
+        });
+        await overviewLink.waitFor({ state: 'visible' });
+        if (!(await this.overviewHeading.isVisible())) {
+            await overviewLink.click();
+        }
+        await this.overviewHeading.waitFor({ state: 'visible' });
+        await this.accountOverviewTable.waitFor({ state: 'visible' });
     }
 
     async getAccounts() {
-        await this.accountLinks.first().waitFor({ state: 'visible' });
+        await this.navigateToOverview();
         const links = await this.accountLinks.all();
         const accounts = [];
 

@@ -21,6 +21,7 @@ class FindTransactionsPage {
             name: 'Find Transactions',
             exact: true
         }).click();
+        await this.accountSelect.waitFor({ state: 'visible' });
     }
 
     async selectAccount(accountId) {

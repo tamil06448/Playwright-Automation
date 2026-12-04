@@ -51,6 +51,23 @@ class WorkOrdersPage {
         await this.searchInput.fill(query);
     }
 
+    async clearSearch() {
+        await this.openSearch();
+        await this.searchInput.fill('');
+    }
+
+    async openChooseColumns() {
+        await this.page.locator('button:has(svg.lucide-columns2)').first().click();
+        await this.page.getByRole('heading', {
+            name: 'Choose Columns',
+            exact: true
+        }).waitFor({ state: 'visible' });
+    }
+
+    async closeDialog() {
+        await this.page.keyboard.press('Escape');
+    }
+
     async openNewWorkOrderForm() {
         await this.createWorkOrderButton.click();
         await this.createWorkOrderHeading.waitFor({ state: 'visible' });

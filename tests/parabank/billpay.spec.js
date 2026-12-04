@@ -4,23 +4,43 @@ const { AccountsOverviewPage } = require('../../pages/parabank/AccountsOverviewP
 const { BillPayPage } = require('../../pages/parabank/BillPayPage');
 const testData = require('../../test-data/parabank-data.json');
 
-async function getBillPaySource(accountsPage, billPayPage, sourceIndex) {
-    await accountsPage.navigateToOverview();
+async function getBillPaySource(accountsPage, billPayPage, amount) {
     const accounts = await accountsPage.getAccounts();
+    if (accounts.length === 0) {
+        return {
+            unavailableReason: 'The live demo account overview contains no accounts.'
+        };
+    }
+
+    const requiredAmount = Number(amount);
     const eligibleAccounts = accounts.filter((account) => {
         const available = Number(account.available.replace(/[$,]/g, ''));
-        return available >= testData.accountSelection.minimumAvailableForDemoTransaction;
+        return Number.isFinite(available) && available >= requiredAmount;
     });
 
-    if (eligibleAccounts.length <= sourceIndex) {
-        throw new Error('The live demo does not expose enough funded accounts for this bill payment test.');
+    if (eligibleAccounts.length === 0) {
+        return {
+            unavailableReason: 'The live demo has no account with sufficient available funds for bill payment.'
+        };
     }
 
     await billPayPage.navigateToBillPay();
-    return eligibleAccounts[sourceIndex];
+    const selectableAccountIds = await billPayPage.fromAccountSelect
+        .locator('option')
+        .evaluateAll((options) => options.map((option) => option.value));
+
+    const source = eligibleAccounts.find((account) =>
+        selectableAccountIds.includes(account.id)
+    );
+    if (!source) {
+        throw new Error('The bill payment form does not offer any funded account shown in the account overview.');
+    }
+    return { source };
 }
 
 test.describe('ParaBank bill payments', () => {
+    test.describe.configure({ retries: 0 });
+
     let accountsPage;
     let billPayPage;
 
@@ -33,11 +53,20 @@ test.describe('ParaBank bill payments', () => {
             testData.users.demo.username,
             testData.users.demo.password
         );
+        await loginPage.waitForSuccessfulLogin();
         await billPayPage.navigateToBillPay();
     });
 
     test('TC021 - Pays a synthetic utility bill from a live demo account', async ({ page }) => {
-        const source = await getBillPaySource(accountsPage, billPayPage, 2);
+        const selection = await getBillPaySource(
+            accountsPage,
+            billPayPage,
+            testData.billPayment.amount
+        );
+        if (selection.unavailableReason) {
+            test.skip(true, selection.unavailableReason);
+        }
+        const { source } = selection;
         await billPayPage.payBill(
             testData.billPayment.payee,
             testData.billPayment.amount,
@@ -45,13 +74,7 @@ test.describe('ParaBank bill payments', () => {
         );
         await billPayPage.waitForPaymentResult();
 
-        if (await billPayPage.serverError.isVisible()) {
-            test.skip(
-                true,
-                'The public demo returned an internal error for a valid synthetic bill payment.'
-            );
-        }
-
+        await expect(billPayPage.serverError).not.toBeVisible();
         await expect(billPayPage.paymentConfirmation).toBeVisible();
         await expect(page.locator('#rightPanel')).toContainText(
             testData.billPayment.payee.name
@@ -59,7 +82,15 @@ test.describe('ParaBank bill payments', () => {
     });
 
     test('TC022 - Confirms the bill payment amount and recipient', async ({ page }) => {
-        const source = await getBillPaySource(accountsPage, billPayPage, 3);
+        const selection = await getBillPaySource(
+            accountsPage,
+            billPayPage,
+            testData.billPayment.amount
+        );
+        if (selection.unavailableReason) {
+            test.skip(true, selection.unavailableReason);
+        }
+        const { source } = selection;
         await billPayPage.payBill(
             testData.billPayment.payee,
             testData.billPayment.amount,
@@ -67,13 +98,7 @@ test.describe('ParaBank bill payments', () => {
         );
         await billPayPage.waitForPaymentResult();
 
-        if (await billPayPage.serverError.isVisible()) {
-            test.skip(
-                true,
-                'The public demo returned an internal error for a valid synthetic bill payment.'
-            );
-        }
-
+        await expect(billPayPage.serverError).not.toBeVisible();
         await expect(billPayPage.paymentConfirmation).toBeVisible();
         await expect(page.locator('#rightPanel')).toContainText(
             testData.billPayment.payee.name
@@ -96,7 +121,15 @@ test.describe('ParaBank bill payments', () => {
     });
 
     test('TC024 - Retains the synthetic recipient and amount in the bill payment form', async () => {
-        const source = await getBillPaySource(accountsPage, billPayPage, 0);
+        const selection = await getBillPaySource(
+            accountsPage,
+            billPayPage,
+            testData.billPayment.amount
+        );
+        if (selection.unavailableReason) {
+            test.skip(true, selection.unavailableReason);
+        }
+        const { source } = selection;
         await billPayPage.fillBillPaymentForm(
             testData.billPayment.payee,
             testData.billPayment.amount,

@@ -8,7 +8,8 @@ class LoginPage {
     }
 
     async navigateToLogin(baseUrl) {
-        await this.page.goto(baseUrl);
+        await this.page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+        await this.usernameInput.waitFor({ state: 'visible' });
     }
 
     async login(username, password) {

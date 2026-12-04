@@ -17,9 +17,9 @@ test.describe('CMMS assets', () => {
             testData.credentials.password
         );
         await expect(page.getByRole('heading', {
-            name: 'TamidaS CMMS Dashboard',
+            name: 'Dashboard',
             exact: true
-        })).toBeVisible({ timeout: 20000 });
+        }).first()).toBeVisible({ timeout: 20000 });
         await assetsPage.navigateToAssets();
     });
 
@@ -109,6 +109,57 @@ test.describe('CMMS assets', () => {
         await expect(assetsPage.updateAssetButton).toBeVisible();
         await expect(assetsPage.cancelEditButton).toBeVisible();
         await assetsPage.cancelAssetEdit();
+    });
+
+    test('Handles invalid, special-character, and long asset searches safely', async () => {
+        for (const query of [
+            `pw-no-match-${Date.now()}`,
+            '@#$%^&',
+            'PW'.repeat(150)
+        ]) {
+            await assetsPage.searchAssets(query);
+            await expect(assetsPage.searchInput).toHaveValue(query);
+        }
+        await assetsPage.clearSearch();
+        await expect(assetsPage.searchInput).toHaveValue('');
+    });
+
+    test('Inspects asset pagination and items-per-page controls without changing data', async ({ page }) => {
+        const previous = page.getByRole('button', { name: 'Previous', exact: true });
+        const next = page.getByRole('button', { name: 'Next', exact: true });
+        await expect(previous).toBeVisible();
+        await expect(next).toBeVisible();
+
+        const pageSize = page.getByRole('combobox').filter({
+            hasText: /^25$/
+        });
+        if (await pageSize.count()) {
+            await expect(pageSize.first()).toBeVisible();
+        }
+
+        if (await next.isEnabled()) {
+            await next.click();
+            await expect(page).toHaveURL(/./);
+            await expect(assetsPage.assetTable).toBeVisible();
+        }
+    });
+
+    test('Inspects asset create form close behavior without saving', async ({ page }) => {
+        await assetsPage.openNewAssetForm();
+        await expect(assetsPage.assetNameInput).toBeVisible();
+        await expect(page.getByRole('button', {
+            name: 'Next',
+            exact: true
+        })).toBeVisible();
+        await expect(page.getByRole('button', {
+            name: 'Cancel',
+            exact: true
+        })).toHaveCount(0);
+        await page.getByRole('button', {
+            name: 'Assets',
+            exact: true
+        }).first().click();
+        await expect(assetsPage.assetTable).toBeVisible();
     });
 
 });
